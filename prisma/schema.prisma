@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum KycStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CheckoutStatus {
+  RESERVED
+  EXPIRED
+  PAID
+  MINTING
+  MINTED
+  FAILED
+}
+
+enum ChainOpType {
+  ALLOWLIST
+  CHECKPOINT
+  MINT
+  REGISTRY_UPDATE
+}
+
+enum ChainOpStatus {
+  PENDING
+  SENT
+  CONFIRMED
+  FAILED
+}
+
+model User {
+  id        String    @id @default(uuid())
+  email     String    @unique
+  wallet    String    @unique
+  kycStatus KycStatus @default(PENDING)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  kycReports KycReport[]
+  checkouts  CheckoutOperation[]
+  chainOps   ChainOperation[]
+
+  @@index([kycStatus])
+}
+
+model KycReport {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  provider   String   // "truora"
+  reportId   String   @unique
+  status     String   // raw provider status
+  isApproved Boolean
+  payloadJson Json
+
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([isApproved])
+}
+
+model RwaToken {
+  id                String   @id @default(uuid())
+  tokenAddress      String   @unique
+  distributorAddress String?
+  name              String
+  symbol            String
+  decimals          Int      @default(0)
+
+  // Offchain sale accounting (to prevent oversell with async payments)
+  totalSupply       BigInt
+  mintedSupply      BigInt   @default(0)
+  saleStatus        String   @default("ACTIVE") // ACTIVE | PAUSED | CLOSED
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  checkouts         CheckoutOperation[]
+  chainOps          ChainOperation[]
+
+  @@index([saleStatus])
+}
+
+model CheckoutOperation {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  tokenId   String
+  token     RwaToken @relation(fields: [tokenId], references: [id], onDelete: Restrict)
+
+  amount    BigInt
+  status    CheckoutStatus @default(RESERVED)
+
+  reservedAt DateTime @default(now())
+  expiresAt  DateTime
+
+  // Stripe linkage (idempotency)
+  stripePaymentIntentId String? @unique
+  stripeSessionId       String?
+  stripePayloadJson     Json?
+
+  // Mint result (denormalized for quick read; source of truth is ChainOperation)
+  mintTxHash  String?
+  mintBlock   BigInt?
+
+  // Reverse relation: the MINT ChainOperation for this checkout (FK lives on ChainOperation)
+  chainOperation ChainOperation?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, tokenId])
+  @@index([status, expiresAt])
+  @@index([tokenId, status])
+}
+
+model ChainOperation {
+  id        String      @id @default(uuid())
+
+  userId    String?
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  tokenId   String?
+  token     RwaToken?   @relation(fields: [tokenId], references: [id], onDelete: SetNull)
+
+  // One-to-one: this operation (e.g. MINT) belongs to at most one checkout. FK only here.
+  checkoutId String?    @unique
+  checkout   CheckoutOperation? @relation(fields: [checkoutId], references: [id], onDelete: SetNull)
+
+  type      ChainOpType
+  status    ChainOpStatus @default(PENDING)
+
+  // Global idempotency key (MUST be unique)
+  idempotencyKey String @unique
+
+  // CRE linkage
+  workflowRunId  String?
+  requestPayload Json?
+
+  // Direct or CRE-provided tx fields
+  chainId      Int?
+  txHash       String?
+  blockNumber  BigInt?
+  errorMessage String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([type, status])
+  @@index([userId])
+  @@index([tokenId])
+  @@index([checkoutId])
+}
+

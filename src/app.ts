@@ -1,4 +1,8 @@
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
+import Fastify, {
+  type FastifyInstance,
+  type FastifyServerOptions,
+} from "fastify";
+import fastifyRequestLogger from "@mgcrea/fastify-request-logger";
 
 /**
  * Build and configure the Fastify application.
@@ -6,9 +10,24 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastif
  */
 export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
   const app = Fastify({
-    logger: true,
+    logger:
+      process.env.NODE_ENV === "production"
+        ? true
+        : {
+            level: "debug",
+            transport: {
+              target: "@mgcrea/pino-pretty-compact",
+              options: {
+                translateTime: "HH:MM:ss Z",
+                ignore: "pid,hostname",
+              },
+            },
+          },
     ...options,
   });
+
+  // Compact, colored request logs in development
+  app.register(fastifyRequestLogger);
 
   // Healthcheck endpoint (useful for uptime checks and local testing)
   app.get("/health", async () => {
