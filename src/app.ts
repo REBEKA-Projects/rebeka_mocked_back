@@ -8,6 +8,7 @@ import { usersRoutes } from "./routes/users.routes";
 import { webhooksRoutes } from "./routes/webhooks.routes";
 import { checkoutRoutes } from "./routes/checkout.routes";
 import { dashboardRoutes } from "./routes/dashboard.routes";
+import { mockRoutes } from "./routes/mock.routes";
 
 /**
  * Build and configure the Fastify application.
@@ -56,6 +57,7 @@ export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
   app.register(webhooksRoutes, { prefix: "/webhooks" });
   app.register(checkoutRoutes);
   app.register(dashboardRoutes);
+  app.register(mockRoutes, { prefix: "/mock" });
 
   return app;
 }
