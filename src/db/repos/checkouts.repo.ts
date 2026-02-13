@@ -1,5 +1,18 @@
 import { prisma } from "../prisma";
 import type { CheckoutOperation, CheckoutStatus } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
+
+export type CheckoutWithUserAndToken = Prisma.CheckoutOperationGetPayload<{
+  include: { user: true; token: true };
+}>;
+
+export type CheckoutWithRelations = Prisma.CheckoutOperationGetPayload<{
+  include: { user: true; token: true; chainOperation: true };
+}>;
+
+export type CheckoutWithToken = Prisma.CheckoutOperationGetPayload<{
+  include: { token: true };
+}>;
 
 export class CheckoutsRepo {
   static async create(params: {
@@ -20,7 +33,7 @@ export class CheckoutsRepo {
     });
   }
 
-  static async getById(id: string): Promise<CheckoutOperation | null> {
+  static async getById(id: string): Promise<CheckoutWithRelations | null> {
     return prisma.checkoutOperation.findUnique({
       where: { id },
       include: {
@@ -31,7 +44,10 @@ export class CheckoutsRepo {
     });
   }
 
-  static async listByUser(userId: string, limit = 50): Promise<CheckoutOperation[]> {
+  static async listByUser(
+    userId: string,
+    limit = 50,
+  ): Promise<CheckoutWithToken[]> {
     return prisma.checkoutOperation.findMany({
       where: { userId },
       orderBy: { createdAt: "desc" },
@@ -62,6 +78,46 @@ export class CheckoutsRepo {
         stripePaymentIntentId: stripePaymentIntentId ?? undefined,
         stripeSessionId: stripeSessionId ?? undefined,
         stripePayloadJson: stripePayloadJson as any, // Json type
+      },
+    });
+  }
+
+  static async getByPaymentIntentId(
+    stripePaymentIntentId: string,
+  ): Promise<CheckoutWithUserAndToken | null> {
+    return prisma.checkoutOperation.findUnique({
+      where: { stripePaymentIntentId },
+      include: { user: true, token: true },
+    });
+  }
+
+  /**
+   * Sum of amounts for RESERVED/PAID/MINTING checkouts with expiresAt > now.
+   * Used to prevent oversell when creating a new reservation.
+   */
+  static async getReservedAmountForToken(tokenId: string): Promise<bigint> {
+    const result = await prisma.checkoutOperation.aggregate({
+      where: {
+        tokenId,
+        status: { in: ["RESERVED", "PAID", "MINTING"] },
+        expiresAt: { gt: new Date() },
+      },
+      _sum: { amount: true },
+    });
+    return result._sum.amount ?? 0n;
+  }
+
+  static async updateStatusAndMint(params: {
+    id: string;
+    status: CheckoutStatus;
+    mintTxHash?: string | null;
+  }): Promise<CheckoutOperation> {
+    const { id, status, mintTxHash } = params;
+    return prisma.checkoutOperation.update({
+      where: { id },
+      data: {
+        status,
+        mintTxHash: mintTxHash ?? undefined,
       },
     });
   }
