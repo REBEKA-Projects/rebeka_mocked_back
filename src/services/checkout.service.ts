@@ -7,9 +7,13 @@ import { chainopsService } from "./chainops.service";
 import { getEnv } from "../config/env";
 import { NotFoundError, ValidationError, ForbiddenError } from "../domain/errors";
 import { StripePaymentsClient } from "../integrations/stripe.client";
+import { MockStripePaymentsClient } from "../integrations/stripe.client.mock";
 import type { ChainOpStatus } from "@prisma/client";
 
-const paymentsClient = new StripePaymentsClient();
+function getPaymentsClient() {
+  const { MODE } = getEnv();
+  return MODE === "dev" ? new MockStripePaymentsClient() : new StripePaymentsClient();
+}
 
 const RESERVATION_TTL_MINUTES = 15;
 
@@ -127,7 +131,7 @@ export async function createCheckout(params: {
     { isolationLevel: "Serializable" },
   );
 
-  const stripeResult = await paymentsClient.createCheckout({
+  const stripeResult = await getPaymentsClient().createCheckout({
     userId,
     wallet: user.wallet,
     tokenAddress,
