@@ -10,11 +10,13 @@ export type StripeCheckoutMetadata = {
 export type StripeWebhookParsed = {
   eventId: string;
   type: string;
-  paymentIntentId: string;
-  status: string;
-  amountReceived: number; // in cents
-  currency: string;
-  metadata: Record<string, string>;
+  parsed: {
+    paymentIntentId: string;
+    status: string;
+    amountReceived: number; // in cents
+    currency: string;
+    metadata: Record<string, string>;
+  };
   raw: unknown;
 };
 

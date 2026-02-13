@@ -64,17 +64,20 @@ export class StripePaymentsClient implements IPaymentsClient {
 
     const paymentIntentEvent = event.data.object as Stripe.PaymentIntent;
 
-    return {
+    const result: StripeWebhookParsed = {
       eventId: event.id,
       type: event.type,
-      paymentIntentId: paymentIntentEvent.id,
-      status: paymentIntentEvent.status,
-      amountReceived: paymentIntentEvent.amount_received ?? 0,
-      currency: paymentIntentEvent.currency,
-      metadata: (paymentIntentEvent.metadata ??
-        {}) as Record<string, string>,
+      parsed: {
+        paymentIntentId: paymentIntentEvent.id,
+        status: paymentIntentEvent.status,
+        amountReceived: paymentIntentEvent.amount_received ?? 0,
+        currency: paymentIntentEvent.currency,
+        metadata: (paymentIntentEvent.metadata ??
+          {}) as Record<string, string>,
+      },
       raw: event,
     };
+    return result;
   }
 }
 
