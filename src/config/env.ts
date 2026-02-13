@@ -50,6 +50,9 @@ const EnvSchema = z.object({
     .min(3)
     .max(10)
     .default("usd"),
+
+  // CORS: comma-separated origins for production (e.g. https://app.rebeka.com). In dev, all origins allowed if unset.
+  ALLOWED_ORIGINS: z.string().optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
