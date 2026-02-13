@@ -3,6 +3,11 @@ import Fastify, {
   type FastifyServerOptions,
 } from "fastify";
 import fastifyRequestLogger from "@mgcrea/fastify-request-logger";
+import { AppError } from "./domain/errors";
+import { usersRoutes } from "./routes/users.routes";
+import { webhooksRoutes } from "./routes/webhooks.routes";
+import { checkoutRoutes } from "./routes/checkout.routes";
+import { dashboardRoutes } from "./routes/dashboard.routes";
 
 /**
  * Build and configure the Fastify application.
@@ -26,6 +31,18 @@ export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
     ...options,
   });
 
+  // Map AppError (and subclasses) to HTTP response
+  app.setErrorHandler((err, _request, reply) => {
+    if (err instanceof AppError) {
+      return reply.status(err.statusCode).send({
+        code: err.code,
+        message: err.message,
+        ...(err.details !== undefined && { details: err.details }),
+      });
+    }
+    throw err;
+  });
+
   // Compact, colored request logs in development
   app.register(fastifyRequestLogger);
 
@@ -34,7 +51,11 @@ export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
     return { status: "ok" };
   });
 
-  // TODO: register routes (users, webhooks, checkout, dashboard) in later tasks.
+  // Routes
+  app.register(usersRoutes);
+  app.register(webhooksRoutes, { prefix: "/webhooks" });
+  app.register(checkoutRoutes);
+  app.register(dashboardRoutes);
 
   return app;
 }
