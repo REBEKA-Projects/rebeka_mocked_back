@@ -2,7 +2,9 @@ import Fastify, {
   type FastifyInstance,
   type FastifyServerOptions,
 } from "fastify";
+import fastifyCors from "@fastify/cors";
 import fastifyRequestLogger from "@mgcrea/fastify-request-logger";
+import { getEnv } from "./config/env";
 import { AppError } from "./domain/errors";
 import { usersRoutes } from "./routes/users.routes";
 import { webhooksRoutes } from "./routes/webhooks.routes";
@@ -43,6 +45,30 @@ export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
       });
     }
     throw err;
+  });
+
+  // CORS: allow frontend on different origin. In dev all origins; in prod use ALLOWED_ORIGINS.
+  const { MODE, ALLOWED_ORIGINS } = getEnv();
+  const corsOrigin =
+    MODE === "dev"
+      ? true
+      : ALLOWED_ORIGINS
+        ? ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean)
+        : [];
+
+  app.register(fastifyCors, {
+    origin: corsOrigin,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Mock-User-Id",
+      "X-Mock-Wallet",
+      "X-API-Key",
+      "Idempotency-Key",
+      "Stripe-Signature",
+    ],
+    credentials: true,
   });
 
   // Compact, colored request logs in development
