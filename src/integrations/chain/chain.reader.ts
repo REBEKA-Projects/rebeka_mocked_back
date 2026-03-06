@@ -1,23 +1,48 @@
+import { createPublicClient, http } from "viem";
 import type { IChainReader } from "../interfaces";
+import { erc20Abi, distributorAbi } from "./contracts";
+import { getEnv } from "../../config/env";
 
-/**
- * Chain reader for balanceOf and pending (distributor).
- * Stub implementation: returns 0n until ABIs/contracts are wired.
- */
+const { RPC_URL, CHAIN_ID } = getEnv();
+
+const chainId = Number(CHAIN_ID ?? "421614");
+
+const chain = { 
+  id: chainId,
+  name: "Arbitrum Sepolia",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: {
+    default: { http: [RPC_URL] },
+    public: { http: [RPC_URL] },
+  },
+};
+
+const publicClient = createPublicClient({
+  // @ts-expect-error custom chain
+  chain,
+  transport: http(RPC_URL),
+});
+
 export class DirectChainReader implements IChainReader {
-  async balanceOf(_params: {
-    tokenAddress: string;
-    wallet: string;
-  }): Promise<bigint> {
-    // TODO: implement real contract read once ABI is known
-    return 0n;
+  async balanceOf(params: { tokenAddress: string; wallet: string }): Promise<bigint> {
+    const { tokenAddress, wallet } = params;
+    const balance = await publicClient.readContract({
+      address: tokenAddress as `0x${string}`,
+      abi: erc20Abi,
+      functionName: "balanceOf",
+      args: [wallet as `0x${string}`],
+    });
+    return BigInt(balance as string);
   }
 
-  async pending(_params: {
-    distributorAddress: string;
-    wallet: string;
-  }): Promise<bigint> {
-    // TODO: implement real contract read once distributor ABI is known
-    return 0n;
+  async pending(params: { distributorAddress: string; wallet: string }): Promise<bigint> {
+    const { distributorAddress, wallet } = params;
+    const pending = await publicClient.readContract({
+      address: distributorAddress as `0x${string}`,
+      abi: distributorAbi,
+      functionName: "pending",
+      args: [wallet as `0x${string}`],
+    });
+    return BigInt(pending as string);
   }
 }

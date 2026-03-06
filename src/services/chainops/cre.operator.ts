@@ -19,9 +19,10 @@ export class CreChainOperator implements IChainOperator {
   }): Promise<ChainWriteResult> {
     const { userId, tokenAddress, wallet, idempotencyKey, context } = params;
     const { workflowRunId } = await this.creClient.triggerWorkflow({
-      workflowName: "kyc_allowlist",
+      workflowName: "rebeka-onchain-staging", // Updated to match workflow registry name
       idempotencyKey,
       payload: {
+        workflowName: "kyc_allowlist", // The internal handler trigger
         reportId: context?.reportId,
         userId,
         wallet,
@@ -53,9 +54,10 @@ export class CreChainOperator implements IChainOperator {
       context,
     } = params;
     const { workflowRunId } = await this.creClient.triggerWorkflow({
-      workflowName: "stripe_mint",
+      workflowName: "rebeka-onchain-staging", // Updated to match workflow registry name
       idempotencyKey,
       payload: {
+        workflowName: "stripe_mint", // The internal handler trigger
         paymentIntentId: context?.paymentIntentId,
         reservationId: context?.reservationId ?? checkoutId,
         userId,

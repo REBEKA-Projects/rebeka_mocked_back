@@ -1,51 +1,66 @@
 import { createPublicClient, createWalletClient, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { IChainWriter } from "../interfaces";
+import { erc20Abi, distributorAbi } from "./contracts";
+import { getEnv } from "../../config/env";
 
-const rpcUrl = process.env.RPC_URL;
-const privateKey = process.env.WALLET_PRIVATE_KEY;
+const { RPC_URL, WALLET_PRIVATE_KEY, CHAIN_ID } = getEnv();
 
-if (!rpcUrl) {
-  throw new Error("RPC_URL is not set");
-}
+const chainId = Number(CHAIN_ID ?? "421614"); // Default to Arbitrum Sepolia if not set
 
-if (!privateKey) {
-  throw new Error("WALLET_PRIVATE_KEY is not set");
-}
+const chain = { 
+  id: chainId,
+  name: "Arbitrum Sepolia",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: {
+    default: { http: [RPC_URL] },
+    public: { http: [RPC_URL] },
+  },
+};
 
-// Chain ID optional; defaults to 1 until configured
-const chainId = Number(process.env.CHAIN_ID ?? "1");
-
-const chain = { id: chainId };
-
-const account = privateKeyToAccount(privateKey as `0x${string}`);
+const account = privateKeyToAccount(WALLET_PRIVATE_KEY as `0x${string}`);
 
 const publicClient = createPublicClient({
-  // @ts-expect-error placeholder chain
+  // @ts-expect-error custom chain
   chain,
-  transport: http(rpcUrl),
+  transport: http(RPC_URL),
 });
 
 const walletClient = createWalletClient({
-  // @ts-expect-error placeholder chain
+  // @ts-expect-error custom chain
   chain,
-  transport: http(rpcUrl),
+  transport: http(RPC_URL),
   account,
 });
 
 export class DirectChainWriter implements IChainWriter {
   async allowlist(params: { tokenAddress: string; wallet: string }): Promise<{ txHash: string }> {
-    // TODO: implement real contract call once ABI is known.
-    // For now, this is a stub that should be replaced.
-    throw new Error("allowlist not implemented yet (ABI/contract not wired)");
+    const { tokenAddress, wallet } = params;
+    const { request } = await publicClient.simulateContract({
+      address: tokenAddress as `0x${string}`,
+      abi: erc20Abi,
+      functionName: "allowUser",
+      args: [wallet as `0x${string}`],
+      account,
+    });
+    const txHash = await walletClient.writeContract(request);
+    return { txHash };
   }
 
   async checkpoint(params: {
     distributorAddress: string;
     wallet: string;
   }): Promise<{ txHash: string }> {
-    // TODO: implement real contract call once ABI is known.
-    throw new Error("checkpoint not implemented yet (ABI/contract not wired)");
+    const { distributorAddress, wallet } = params;
+    const { request } = await publicClient.simulateContract({
+      address: distributorAddress as `0x${string}`,
+      abi: distributorAbi,
+      functionName: "checkpoint",
+      args: [wallet as `0x${string}`],
+      account,
+    });
+    const txHash = await walletClient.writeContract(request);
+    return { txHash };
   }
 
   async mint(params: {
@@ -53,8 +68,15 @@ export class DirectChainWriter implements IChainWriter {
     wallet: string;
     amount: bigint;
   }): Promise<{ txHash: string }> {
-    // TODO: implement real contract call once ABI is known.
-    throw new Error("mint not implemented yet (ABI/contract not wired)");
+    const { tokenAddress, wallet, amount } = params;
+    const { request } = await publicClient.simulateContract({
+      address: tokenAddress as `0x${string}`,
+      abi: erc20Abi,
+      functionName: "mint",
+      args: [wallet as `0x${string}`, amount],
+      account,
+    });
+    const txHash = await walletClient.writeContract(request);
+    return { txHash };
   }
 }
-
